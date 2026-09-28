@@ -123,7 +123,7 @@ function Docs() {
               <Link to="/admin">Get an API key</Link>
             </Button>
             <Button asChild size="lg" variant="outline" className="gap-2">
-              <a href="/photoforge-api-docs.pdf" download>
+              <a href="/photoforge-api-docs.pdf" download="photoforge-api-docs.pdf" target="_blank" rel="noopener noreferrer">
                 <Download className="size-4" />
                 Download PDF docs
               </a>
