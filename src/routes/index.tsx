@@ -1,5 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { Crop, Image as ImageIcon, Scissors, Shield, Sparkles, Users, Zap } from "lucide-react";
+import { Crop, Download, Image as ImageIcon, Scissors, Shield, Sparkles, Users, Zap } from "lucide-react";
 
 import { ApiPlayground } from "@/components/ApiPlayground";
 import { CodeSnippets } from "@/components/CodeSnippets";
@@ -121,6 +121,12 @@ function Docs() {
             </Button>
             <Button asChild size="lg" variant="secondary">
               <Link to="/admin">Get an API key</Link>
+            </Button>
+            <Button asChild size="lg" variant="outline" className="gap-2">
+              <a href="/photoforge-api-docs.pdf" download>
+                <Download className="size-4" />
+                Download PDF docs
+              </a>
             </Button>
           </div>
 
