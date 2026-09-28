@@ -14,16 +14,122 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      api_keys: {
+        Row: {
+          allowed_domains: string[]
+          created_at: string
+          created_by: string | null
+          daily_limit: number
+          id: string
+          key_hash: string
+          key_prefix: string
+          monthly_limit: number
+          name: string
+          revoked: boolean
+        }
+        Insert: {
+          allowed_domains?: string[]
+          created_at?: string
+          created_by?: string | null
+          daily_limit?: number
+          id?: string
+          key_hash: string
+          key_prefix: string
+          monthly_limit?: number
+          name: string
+          revoked?: boolean
+        }
+        Update: {
+          allowed_domains?: string[]
+          created_at?: string
+          created_by?: string | null
+          daily_limit?: number
+          id?: string
+          key_hash?: string
+          key_prefix?: string
+          monthly_limit?: number
+          name?: string
+          revoked?: boolean
+        }
+        Relationships: []
+      }
+      api_logs: {
+        Row: {
+          api_key_id: string | null
+          created_at: string
+          duration_ms: number
+          endpoint: string
+          error: string | null
+          id: string
+          origin: string | null
+          status_code: number
+        }
+        Insert: {
+          api_key_id?: string | null
+          created_at?: string
+          duration_ms?: number
+          endpoint: string
+          error?: string | null
+          id?: string
+          origin?: string | null
+          status_code: number
+        }
+        Update: {
+          api_key_id?: string | null
+          created_at?: string
+          duration_ms?: number
+          endpoint?: string
+          error?: string | null
+          id?: string
+          origin?: string | null
+          status_code?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_logs_api_key_id_fkey"
+            columns: ["api_key_id"]
+            isOneToOne: false
+            referencedRelation: "api_keys"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "user"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +256,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "user"],
+    },
   },
 } as const
