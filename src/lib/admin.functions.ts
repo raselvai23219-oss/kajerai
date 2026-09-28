@@ -80,12 +80,17 @@ export const updateApiKey = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context as never);
-    const patch: Record<string, unknown> = {};
-    if (typeof data.revoked === "boolean") patch["revoked"] = data.revoked;
-    if (typeof data.daily_limit === "number") patch["daily_limit"] = data.daily_limit;
-    if (typeof data.monthly_limit === "number") patch["monthly_limit"] = data.monthly_limit;
+    const patch: {
+      revoked?: boolean;
+      daily_limit?: number;
+      monthly_limit?: number;
+      allowed_domains?: string[];
+    } = {};
+    if (typeof data.revoked === "boolean") patch.revoked = data.revoked;
+    if (typeof data.daily_limit === "number") patch.daily_limit = data.daily_limit;
+    if (typeof data.monthly_limit === "number") patch.monthly_limit = data.monthly_limit;
     if (typeof data.domains === "string")
-      patch["allowed_domains"] = data.domains
+      patch.allowed_domains = data.domains
         .split(",")
         .map((d) => d.trim())
         .filter(Boolean);
