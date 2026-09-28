@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ApiPublicV1DualPhotoRouteImport } from './routes/api/public/v1/dual-photo'
 import { Route as ApiPublicV1EnhanceFaceRouteImport } from './routes/api/public/v1/enhance-face'
 import { Route as ApiPublicV1PassportPhotoRouteImport } from './routes/api/public/v1/passport-photo'
@@ -18,6 +19,11 @@ import { Route as ApiPublicV1RemoveBgRouteImport } from './routes/api/public/v1/
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicV1DualPhotoRoute = ApiPublicV1DualPhotoRouteImport.update({
@@ -44,6 +50,7 @@ const ApiPublicV1RemoveBgRoute = ApiPublicV1RemoveBgRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
   '/api/public/v1/dual-photo': typeof ApiPublicV1DualPhotoRoute
   '/api/public/v1/enhance-face': typeof ApiPublicV1EnhanceFaceRoute
   '/api/public/v1/passport-photo': typeof ApiPublicV1PassportPhotoRoute
@@ -51,6 +58,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
   '/api/public/v1/dual-photo': typeof ApiPublicV1DualPhotoRoute
   '/api/public/v1/enhance-face': typeof ApiPublicV1EnhanceFaceRoute
   '/api/public/v1/passport-photo': typeof ApiPublicV1PassportPhotoRoute
@@ -59,6 +67,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
   '/api/public/v1/dual-photo': typeof ApiPublicV1DualPhotoRoute
   '/api/public/v1/enhance-face': typeof ApiPublicV1EnhanceFaceRoute
   '/api/public/v1/passport-photo': typeof ApiPublicV1PassportPhotoRoute
@@ -68,6 +77,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/auth'
     | '/api/public/v1/dual-photo'
     | '/api/public/v1/enhance-face'
     | '/api/public/v1/passport-photo'
@@ -75,6 +85,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/auth'
     | '/api/public/v1/dual-photo'
     | '/api/public/v1/enhance-face'
     | '/api/public/v1/passport-photo'
@@ -82,6 +93,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/auth'
     | '/api/public/v1/dual-photo'
     | '/api/public/v1/enhance-face'
     | '/api/public/v1/passport-photo'
@@ -90,6 +102,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthRoute: typeof AuthRoute
   ApiPublicV1DualPhotoRoute: typeof ApiPublicV1DualPhotoRoute
   ApiPublicV1EnhanceFaceRoute: typeof ApiPublicV1EnhanceFaceRoute
   ApiPublicV1PassportPhotoRoute: typeof ApiPublicV1PassportPhotoRoute
@@ -103,6 +116,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/v1/dual-photo': {
@@ -138,6 +158,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthRoute: AuthRoute,
   ApiPublicV1DualPhotoRoute: ApiPublicV1DualPhotoRoute,
   ApiPublicV1EnhanceFaceRoute: ApiPublicV1EnhanceFaceRoute,
   ApiPublicV1PassportPhotoRoute: ApiPublicV1PassportPhotoRoute,
