@@ -10,33 +10,90 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiPublicV1DualPhotoRouteImport } from './routes/api/public/v1/dual-photo'
+import { Route as ApiPublicV1EnhanceFaceRouteImport } from './routes/api/public/v1/enhance-face'
+import { Route as ApiPublicV1PassportPhotoRouteImport } from './routes/api/public/v1/passport-photo'
+import { Route as ApiPublicV1RemoveBgRouteImport } from './routes/api/public/v1/remove-bg'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1DualPhotoRoute = ApiPublicV1DualPhotoRouteImport.update({
+  id: '/api/public/v1/dual-photo',
+  path: '/api/public/v1/dual-photo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1EnhanceFaceRoute = ApiPublicV1EnhanceFaceRouteImport.update({
+  id: '/api/public/v1/enhance-face',
+  path: '/api/public/v1/enhance-face',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1PassportPhotoRoute =
+  ApiPublicV1PassportPhotoRouteImport.update({
+    id: '/api/public/v1/passport-photo',
+    path: '/api/public/v1/passport-photo',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicV1RemoveBgRoute = ApiPublicV1RemoveBgRouteImport.update({
+  id: '/api/public/v1/remove-bg',
+  path: '/api/public/v1/remove-bg',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/public/v1/dual-photo': typeof ApiPublicV1DualPhotoRoute
+  '/api/public/v1/enhance-face': typeof ApiPublicV1EnhanceFaceRoute
+  '/api/public/v1/passport-photo': typeof ApiPublicV1PassportPhotoRoute
+  '/api/public/v1/remove-bg': typeof ApiPublicV1RemoveBgRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/public/v1/dual-photo': typeof ApiPublicV1DualPhotoRoute
+  '/api/public/v1/enhance-face': typeof ApiPublicV1EnhanceFaceRoute
+  '/api/public/v1/passport-photo': typeof ApiPublicV1PassportPhotoRoute
+  '/api/public/v1/remove-bg': typeof ApiPublicV1RemoveBgRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/public/v1/dual-photo': typeof ApiPublicV1DualPhotoRoute
+  '/api/public/v1/enhance-face': typeof ApiPublicV1EnhanceFaceRoute
+  '/api/public/v1/passport-photo': typeof ApiPublicV1PassportPhotoRoute
+  '/api/public/v1/remove-bg': typeof ApiPublicV1RemoveBgRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/api/public/v1/dual-photo'
+    | '/api/public/v1/enhance-face'
+    | '/api/public/v1/passport-photo'
+    | '/api/public/v1/remove-bg'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/api/public/v1/dual-photo'
+    | '/api/public/v1/enhance-face'
+    | '/api/public/v1/passport-photo'
+    | '/api/public/v1/remove-bg'
+  id:
+    | '__root__'
+    | '/'
+    | '/api/public/v1/dual-photo'
+    | '/api/public/v1/enhance-face'
+    | '/api/public/v1/passport-photo'
+    | '/api/public/v1/remove-bg'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiPublicV1DualPhotoRoute: typeof ApiPublicV1DualPhotoRoute
+  ApiPublicV1EnhanceFaceRoute: typeof ApiPublicV1EnhanceFaceRoute
+  ApiPublicV1PassportPhotoRoute: typeof ApiPublicV1PassportPhotoRoute
+  ApiPublicV1RemoveBgRoute: typeof ApiPublicV1RemoveBgRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +105,43 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/dual-photo': {
+      id: '/api/public/v1/dual-photo'
+      path: '/api/public/v1/dual-photo'
+      fullPath: '/api/public/v1/dual-photo'
+      preLoaderRoute: typeof ApiPublicV1DualPhotoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/enhance-face': {
+      id: '/api/public/v1/enhance-face'
+      path: '/api/public/v1/enhance-face'
+      fullPath: '/api/public/v1/enhance-face'
+      preLoaderRoute: typeof ApiPublicV1EnhanceFaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/passport-photo': {
+      id: '/api/public/v1/passport-photo'
+      path: '/api/public/v1/passport-photo'
+      fullPath: '/api/public/v1/passport-photo'
+      preLoaderRoute: typeof ApiPublicV1PassportPhotoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/remove-bg': {
+      id: '/api/public/v1/remove-bg'
+      path: '/api/public/v1/remove-bg'
+      fullPath: '/api/public/v1/remove-bg'
+      preLoaderRoute: typeof ApiPublicV1RemoveBgRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiPublicV1DualPhotoRoute: ApiPublicV1DualPhotoRoute,
+  ApiPublicV1EnhanceFaceRoute: ApiPublicV1EnhanceFaceRoute,
+  ApiPublicV1PassportPhotoRoute: ApiPublicV1PassportPhotoRoute,
+  ApiPublicV1RemoveBgRoute: ApiPublicV1RemoveBgRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
