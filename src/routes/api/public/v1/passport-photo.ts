@@ -18,21 +18,36 @@ export const Route = createFileRoute("/api/public/v1/passport-photo")({
         new Response(null, { status: 204, headers: corsHeaders(request.headers.get("origin")) }),
       POST: createEndpoint("passport-photo", async (payload) => {
         const image = requireImage(payload);
-        const size = String(payload["size"] ?? "passport");
+        const rawSize = String(payload["size"] ?? "passport").trim().toLowerCase();
         const background = String(payload["background_color"] ?? "#ffffff");
         const clothing = payload["clothing_option"] ? String(payload["clothing_option"]) : "";
         const quality = QUALITY[String(payload["quality"] ?? "high")] ?? QUALITY["high"];
 
+        const num = (...keys: string[]) => {
+          for (const k of keys) {
+            const v = parseFloat(String(payload[k] ?? ""));
+            if (v > 0) return v;
+          }
+          return 0;
+        };
+        // Accept many shapes: width_mm/height_mm, width/height, w/h, or size like "35x45"
+        let w = num("width_mm", "widthMm", "custom_width", "width", "w");
+        let h = num("height_mm", "heightMm", "custom_height", "height", "h");
+        const dims = /^(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)/.exec(rawSize);
+        if (dims && (!w || !h)) {
+          w = parseFloat(dims[1]!);
+          h = parseFloat(dims[2]!);
+        }
+
         let sizeLabel: string;
-        if (size === "custom") {
-          const w = Number(payload["width_mm"]);
-          const h = Number(payload["height_mm"]);
-          if (!w || !h) throw new GatewayError(400, "custom size requires width_mm and height_mm");
+        const preset = SIZES[rawSize];
+        if (preset && !(rawSize === "custom")) {
+          sizeLabel = preset.label;
+        } else if (w && h) {
           sizeLabel = `${w}x${h}mm custom photo`;
         } else {
-          const preset = SIZES[size];
-          if (!preset) throw new GatewayError(400, `Unknown size "${size}"`);
-          sizeLabel = preset.label;
+          // Missing custom dimensions or unknown size: fall back to standard passport
+          sizeLabel = SIZES["passport"]!.label;
         }
 
         const clothingText = clothing
