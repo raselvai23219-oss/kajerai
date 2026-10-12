@@ -149,6 +149,18 @@ export async function readPayload(request: Request): Promise<Record<string, unkn
 }
 
 export async function runImageModel(prompt: string, images: string[]): Promise<string> {
+  try {
+    return await runImageModelOnce(prompt, images);
+  } catch (e) {
+    // Model occasionally replies with text only; retry once.
+    if (e instanceof GatewayError && e.message === "Image engine returned no image") {
+      return runImageModelOnce(prompt, images);
+    }
+    throw e;
+  }
+}
+
+async function runImageModelOnce(prompt: string, images: string[]): Promise<string> {
   const apiKey = process.env["LOVABLE_API_KEY"];
   if (!apiKey) throw new GatewayError(500, "Image engine is not configured");
 

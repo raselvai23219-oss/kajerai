@@ -17,11 +17,22 @@ export const Route = createFileRoute("/api/public/v1/passport-photo")({
       OPTIONS: async ({ request }) =>
         new Response(null, { status: 204, headers: corsHeaders(request.headers.get("origin")) }),
       POST: createEndpoint("passport-photo", async (payload) => {
-        const image = requireImage(payload);
-        const rawSize = String(payload["size"] ?? "passport").trim().toLowerCase();
-        const background = String(payload["background_color"] ?? "#ffffff");
-        const clothing = payload["clothing_option"] ? String(payload["clothing_option"]) : "";
-        const quality = QUALITY[String(payload["quality"] ?? "high")] ?? QUALITY["high"];
+        const pick = (...keys: string[]) => {
+          for (const k of keys) {
+            const v = payload[k];
+            if (typeof v === "string" && v.trim() && v.trim().toLowerCase() !== "none") return v.trim();
+          }
+          return "";
+        };
+        const image = requireImage(payload, payload["image"] ? "image" : payload["photo"] ? "photo" : "image");
+        const rawSize = (pick("size", "photo_size", "sizeType") || "passport").toLowerCase();
+        const background = pick("background_color", "bg_color", "background", "backgroundColor", "bg") || "#ffffff";
+        const rawClothing = pick("clothing_option", "clothing", "clothingOption", "dress", "outfit", "attire", "clothes");
+        const normClothing = rawClothing.toLowerCase().replace(/[\s_]+/g, "-");
+        const clothing = CLOTHING[normClothing]
+          ? normClothing
+          : (Object.keys(CLOTHING).find((k) => k.endsWith("-" + normClothing) || normClothing.includes(k.split("-")[1]!)) ?? rawClothing);
+        const quality = QUALITY[pick("quality").toLowerCase()] ?? QUALITY["high"];
 
         const num = (...keys: string[]) => {
           for (const k of keys) {
@@ -51,15 +62,18 @@ export const Route = createFileRoute("/api/public/v1/passport-photo")({
         }
 
         const clothingText = clothing
-          ? `Replace the clothing with ${CLOTHING[clothing] ?? clothing}, keeping the face, hair and skin tone unchanged.`
-          : "Keep the original clothing.";
+          ? `MANDATORY CLOTHING CHANGE: completely remove the person's current clothes and dress them in ${CLOTHING[clothing] ?? clothing}. ` +
+            `The new outfit must be clearly visible on the shoulders and chest, realistic, well fitted, with natural neckline. ` +
+            `Keep the face, hair and skin tone exactly the same.`
+          : "Keep the original clothing but make it look neat.";
 
         const dataUrl = await runImageModel(
-          `Create a professional ${sizeLabel} for official documents from this portrait. ` +
-            `Replace the background with a perfectly even solid ${background} background. ` +
-            `${clothingText} Centre the head, keep neutral expression, correct exposure and colour, ` +
-            `straight shoulders and the correct head-to-frame ratio for official photo standards. ` +
-            `Output at ${quality}. Do not change identity or facial features.`,
+          `Edit this portrait into a professional ${sizeLabel} for official documents. Apply ALL of these edits:\n` +
+            `1. BACKGROUND: replace with a perfectly even solid ${background} colour, clean hair edges.\n` +
+            `2. ${clothingText}\n` +
+            `3. FACE RETOUCH: even skin tone, remove blemishes and shine, brighten eyes, correct exposure, white balance and colour, sharpen details.\n` +
+            `4. FRAMING: centre the head, straight shoulders, head occupies ~70% of frame height, crop to the correct ${sizeLabel} aspect ratio.\n` +
+            `5. Output at ${quality}. Do not change identity or facial features. Return only the edited image.`,
           [image],
         );
         return { dataUrl };
