@@ -68,7 +68,7 @@ export function buildPassportPrompt(payload: Record<string, unknown>): string {
   const quality = QUALITY[text(payload, "quality").trim().toLowerCase()] ?? QUALITY["high"];
   return [
     "Edit the supplied photo. Return an edited image, not instructions for editing.",
-    "IDENTITY RULE: Preserve every person's identity, face shape, age, skin tone, expression, hair and facial features. Do not swap faces, add/remove people or invent a new person. These rules always apply.",
+    "IDENTITY RULE: Preserve every person's identity, face shape, age, skin tone, expression, hair and facial features. Do not swap faces, add/remove people or invent a new person. Keep the face tack-sharp and detailed at full resolution; no blur, smoothing or soft-focus. These rules always apply.",
     "PRIORITY: Follow the complete custom instructions below over generic document-photo defaults. Change only what is requested. Explicit keep/unchanged instructions override default clothing, background, framing and retouch. LEFT PERSON and RIGHT PERSON mean the viewer's left/right in the source image; apply each instruction ONLY to that person, never both. Do not mirror or reorder them.",
     framing, background, clothing,
     FACE_LIGHTING_RULE,

@@ -10,15 +10,15 @@ async function db() {
 
 export async function getImageEngine(): Promise<ImageEngine> {
   if (cache && Date.now() - cache.at < 10_000) return cache.value;
-  let value: ImageEngine = "gemini";
+  let value: ImageEngine = "gpt";
   try {
     const { data } = await (await db()).storage.from("photos").download(PATH);
     if (data) {
       const parsed = JSON.parse(await data.text()) as { engine?: string };
-      if (parsed.engine === "gpt") value = "gpt";
+      if (parsed.engine === "gemini") value = "gemini";
     }
   } catch {
-    value = "gemini";
+    value = "gpt";
   }
   cache = { value, at: Date.now() };
   return value;

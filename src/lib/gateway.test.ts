@@ -5,6 +5,7 @@ vi.mock("@lovable.dev/ai-gateway", async (original) => {
   const module = await original<typeof import("@lovable.dev/ai-gateway")>();
   return { ...module, generateChatCompletion: vi.fn() };
 });
+vi.mock("./engine-setting.server", () => ({ getImageEngine: async () => "gemini" }));
 import { generateChatCompletion } from "@lovable.dev/ai-gateway";
 import { readPayload, requireImage, runImageModel } from "./gateway.server";
 

@@ -171,12 +171,15 @@ export async function readPayload(request: Request): Promise<Record<string, unkn
   return parsed.data;
 }
 
-async function runGptImage(prompt: string, images: string[]): Promise<string> {
+async function runGptImage(prompt: string, images: string[], opts: { transparent?: boolean } = {}): Promise<string> {
   const blobs = images.map((url) => {
     const { bytes, mime } = imageBytes(url);
     return new Blob([new Uint8Array(bytes)], { type: mime });
   });
-  const res = await editImage({ model: "openai/gpt-image-2", prompt, image: blobs, size: "auto", quality: "high" });
+  const res = await editImage({
+    model: "openai/gpt-image-2.5-sunburst", prompt, image: blobs, size: "auto", quality: "high", input_fidelity: "high",
+    ...(opts.transparent ? { background: "transparent" as const, output_format: "png" as const } : {}),
+  } as never);
   const first = res.data?.[0];
   if (first?.b64_json) return requireGeneratedImage({ images: [{ image_url: { url: `data:image/png;base64,${first.b64_json}` } }] });
   if (first?.url) {
@@ -189,9 +192,9 @@ async function runGptImage(prompt: string, images: string[]): Promise<string> {
   throw new GatewayError(502, "GPT image engine returned no image", "no_image");
 }
 
-export async function runImageModel(prompt: string, images: string[]): Promise<string> {
+export async function runImageModel(prompt: string, images: string[], opts: { transparent?: boolean } = {}): Promise<string> {
   try {
-    if ((await getImageEngine()) === "gpt") return await runGptImage(prompt, images);
+    if (opts.transparent || (await getImageEngine()) === "gpt") return await runGptImage(prompt, images, opts);
     const json = await generateChatCompletion({
       model: "google/gemini-3.1-flash-image",
       modalities: ["image", "text"],
