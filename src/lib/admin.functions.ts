@@ -122,3 +122,24 @@ export const listLogs = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     return data ?? [];
   });
+
+export const getEngine = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context as never);
+    const { getImageEngine } = await import("./engine-setting.server");
+    return { engine: await getImageEngine() };
+  });
+
+export const setEngine = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { engine: "gemini" | "gpt" }) => {
+    if (input?.engine !== "gemini" && input?.engine !== "gpt") throw new Error("Invalid engine");
+    return input;
+  })
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context as never);
+    const { setImageEngine } = await import("./engine-setting.server");
+    await setImageEngine(data.engine);
+    return { engine: data.engine };
+  });

@@ -4,7 +4,8 @@
  * storage upload and request logging.
  */
 
-import { generateChatCompletion, GatewayError as EngineError } from "@lovable.dev/ai-gateway";
+import { editImage, generateChatCompletion, GatewayError as EngineError } from "@lovable.dev/ai-gateway";
+import { getImageEngine } from "./engine-setting.server";
 import { z } from "zod";
 import { GatewayError, imageBytes, readDimensions, requireGeneratedImage } from "./image-response";
 export { GatewayError, readDimensions } from "./image-response";
@@ -170,8 +171,27 @@ export async function readPayload(request: Request): Promise<Record<string, unkn
   return parsed.data;
 }
 
+async function runGptImage(prompt: string, images: string[]): Promise<string> {
+  const blobs = images.map((url) => {
+    const { bytes, mime } = imageBytes(url);
+    return new Blob([new Uint8Array(bytes)], { type: mime });
+  });
+  const res = await editImage({ model: "openai/gpt-image-2", prompt, image: blobs, size: "auto", quality: "high" });
+  const first = res.data?.[0];
+  if (first?.b64_json) return requireGeneratedImage({ images: [{ image_url: { url: `data:image/png;base64,${first.b64_json}` } }] });
+  if (first?.url) {
+    const r = await fetch(first.url);
+    if (!r.ok) throw new GatewayError(502, "GPT image could not be downloaded");
+    const buf = new Uint8Array(await r.arrayBuffer());
+    let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+    return requireGeneratedImage({ images: [{ image_url: { url: `data:${r.headers.get("content-type") || "image/png"};base64,${btoa(bin)}` } }] });
+  }
+  throw new GatewayError(502, "GPT image engine returned no image", "no_image");
+}
+
 export async function runImageModel(prompt: string, images: string[]): Promise<string> {
   try {
+    if ((await getImageEngine()) === "gpt") return await runGptImage(prompt, images);
     const json = await generateChatCompletion({
       model: "google/gemini-3.1-flash-image",
       modalities: ["image", "text"],

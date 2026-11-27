@@ -15,7 +15,9 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   createApiKey,
   deleteApiKey,
+  getEngine,
   isAdmin,
+  setEngine,
   listApiKeys,
   listLogs,
   updateApiKey,
@@ -67,6 +69,8 @@ function Dashboard() {
   const updateFn = useServerFn(updateApiKey);
   const deleteFn = useServerFn(deleteApiKey);
 
+  const getEngineFn = useServerFn(getEngine);
+  const setEngineFn = useServerFn(setEngine);
   const [newKey, setNewKey] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", domains: "", daily_limit: 500, monthly_limit: 10000 });
 
@@ -81,6 +85,20 @@ function Dashboard() {
     queryFn: () => logsFn({}),
     enabled: admin.data?.admin === true,
     refetchInterval: 10000,
+  });
+
+  const engine = useQuery({
+    queryKey: ["image-engine"],
+    queryFn: () => getEngineFn({}),
+    enabled: admin.data?.admin === true,
+  });
+  const changeEngine = useMutation({
+    mutationFn: (value: "gemini" | "gpt") => setEngineFn({ data: { engine: value } }),
+    onSuccess: (res) => {
+      qc.setQueryData(["image-engine"], res);
+      toast.success(res.engine === "gpt" ? "GPT Image is now active" : "Gemini is now active");
+    },
+    onError: (e) => toast.error((e as Error).message),
   });
 
   const create = useMutation({
@@ -158,6 +176,27 @@ function Dashboard() {
           >
             Sign out
           </Button>
+        </div>
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
+        <div>
+          <h2 className="font-semibold">Image AI engine</h2>
+          <p className="text-sm text-muted-foreground">All photo edits use the selected engine.</p>
+        </div>
+        <div className="flex gap-2">
+          {(["gemini", "gpt"] as const).map((value) => (
+            <Button
+              key={value}
+              size="sm"
+              variant={engine.data?.engine === value ? "default" : "secondary"}
+              disabled={engine.isLoading || changeEngine.isPending}
+              onClick={() => changeEngine.mutate(value)}
+            >
+              {changeEngine.isPending && changeEngine.variables === value && <Loader2 className="size-4 animate-spin" />}
+              {value === "gemini" ? "Gemini" : "GPT Image"}
+            </Button>
+          ))}
         </div>
       </div>
 
