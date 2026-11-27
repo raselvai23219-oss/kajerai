@@ -49,3 +49,9 @@ describe("passport request compatibility", () => {
     expect(p).toContain("Keep the name badge unchanged.");
   });
 });
+import { buildPassportPrompt as bpp, FACE_LIGHTING_RULE as FLR } from "./photo-contract";
+import { it as it2, expect as ex2 } from "vitest";
+it2("always asks for studio key lighting on dark faces", () => {
+  ex2(bpp({ size: "passport" } as never)).toContain(FLR);
+  ex2(bpp({ size: "custom", prompt: "keep clothing" } as never)).toContain("studio key lighting");
+});

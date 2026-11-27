@@ -29,6 +29,8 @@ function text(payload: Record<string, unknown>, ...keys: string[]): string {
 }
 const keep = /^(none|original|keep|keep original|unchanged|preserve|keep-original)$/i;
 
+export const FACE_LIGHTING_RULE = "FACE LIGHTING: Relight every face with soft, even studio key lighting plus gentle fill. If a face is dark, underexposed or shadowed, brighten it so the face is clear and well lit, remove harsh dark shadows on the face, and balance exposure between both sides of the face. Keep natural, healthy-looking skin with even tone, but never change the person's ethnicity, natural skin colour, identity or facial structure, and avoid overexposure or plastic-looking skin.";
+
 export function buildPassportPrompt(payload: Record<string, unknown>): string {
   const prompt = text(payload, "prompt");
   const custom = text(payload, "custom_instructions", "instructions");
@@ -69,6 +71,7 @@ export function buildPassportPrompt(payload: Record<string, unknown>): string {
     "IDENTITY RULE: Preserve every person's identity, face shape, age, skin tone, expression, hair and facial features. Do not swap faces, add/remove people or invent a new person. These rules always apply.",
     "PRIORITY: Follow the complete custom instructions below over generic document-photo defaults. Change only what is requested. Explicit keep/unchanged instructions override default clothing, background, framing and retouch. LEFT PERSON and RIGHT PERSON mean the viewer's left/right in the source image; apply each instruction ONLY to that person, never both. Do not mirror or reorder them.",
     framing, background, clothing,
+    FACE_LIGHTING_RULE,
     hasInstructions ? "No unsolicited beauty retouch or facial reshaping." : "Correct exposure and white balance, gently remove blemishes; do not reshape facial features.",
     `Output quality: ${quality}.`,
     prompt ? `COMPLETE CLIENT PROMPT (verbatim):\n${prompt}` : "",
