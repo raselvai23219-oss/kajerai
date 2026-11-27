@@ -15,3 +15,4 @@
 
 - Image edits run as one AI call (default engine GPT Image 2.5 Sunburst; admin may switch to Gemini); background removal requests a transparent PNG directly, never a separate mask call, to keep credit cost per photo low.
 - Send only parameters the selected image model accepts, and keep the edit request type-checked rather than cast to any type, so an unsupported parameter fails the typecheck instead of the live call.
+- Resolve quality and background intent in the browser-safe photo contract; pass request quality through every image endpoint to the SDK (medium fallback), and preserve unspecified/original backgrounds rather than injecting a white backdrop.

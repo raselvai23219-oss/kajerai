@@ -27,7 +27,28 @@ function text(payload: Record<string, unknown>, ...keys: string[]): string {
   }
   return "";
 }
-const keep = /^(none|original|keep|keep original|unchanged|preserve|keep-original)$/i;
+const keep = /^(none|original|keep|keep original|unchanged|preserve|keep-original|অপরিবর্তিত)$/i;
+
+export function resolveQuality(value: unknown): "low" | "medium" | "high" {
+  const normalized = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return normalized === "low" || normalized === "high" ? normalized : "medium";
+}
+
+export function resolveBackground(payload: Record<string, unknown>): { preserve: boolean; color: string | null } {
+  const keys = ["background_color", "bg_color", "background", "backgroundColor", "bg"];
+  if (keys.some((key) => typeof payload[key] === "string" && keep.test(String(payload[key]).trim()))) {
+    return { preserve: true, color: null };
+  }
+  const color = text(payload, ...keys).trim();
+  return { preserve: !color, color: color || null };
+}
+
+export function buildBackgroundInstruction(payload: Record<string, unknown>): string {
+  const { preserve, color } = resolveBackground(payload);
+  return preserve
+    ? "Preserve the original background exactly: retain its objects, colours, texture and lighting. Do not replace, remove, blur, recolour or add a white backdrop. Face lighting edits must affect only the people, not their background. This background preservation rule overrides conflicting background edits in custom instructions."
+    : `Requested background: solid ${color} with clean hair edges. Explicit keep/preserve instructions in the client prompt override this colour request.`;
+}
 
 export const FACE_LIGHTING_RULE = "FACE LIGHTING: Relight every face with soft, even studio key lighting plus gentle fill. If a face is dark, underexposed or shadowed, brighten it so the face is clear and well lit, remove harsh dark shadows on the face, and balance exposure between both sides of the face. Keep natural, healthy-looking skin with even tone, but never change the person's ethnicity, natural skin colour, identity or facial structure, and avoid overexposure or plastic-looking skin.";
 
@@ -61,11 +82,8 @@ export function buildPassportPrompt(payload: Record<string, unknown>): string {
   const clothing = !rawClothing || keep.test(rawClothing)
     ? "Preserve original clothing unless the custom instructions explicitly request an outfit edit."
     : `Clothing request: ${outfit}. Preserve every specified colour, check pattern, fabric and tie colour. Preset colours are defaults only; custom instructions override them.`;
-  const rawBg = text(payload, "background_color", "bg_color", "background", "backgroundColor", "bg").trim();
-  const background = keep.test(rawBg)
-    ? "Preserve original background unless custom instructions explicitly request a change."
-    : `Background default: solid ${rawBg || "#ffffff"} with clean hair edges. If custom instructions say keep/preserve the original background, do NOT replace it.`;
-  const quality = QUALITY[text(payload, "quality").trim().toLowerCase()] ?? QUALITY["high"];
+  const background = buildBackgroundInstruction(payload);
+  const quality = QUALITY[resolveQuality(payload["quality"])];
   return [
     "Edit the supplied photo. Return an edited image, not instructions for editing.",
     "IDENTITY RULE: Preserve every person's identity, face shape, age, skin tone, expression, hair and facial features. Do not swap faces, add/remove people or invent a new person. Keep the face tack-sharp and detailed at full resolution; no blur, smoothing or soft-focus. These rules always apply.",

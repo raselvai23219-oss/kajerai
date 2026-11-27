@@ -16,7 +16,7 @@ export const Route = createFileRoute("/api/public/v1/remove-bg")({
             "Keep every person exactly as they are: identical face, identity, skin tone, hair, clothing, framing and sharpness. " +
             "Clean, precise hair and edge cutout. Do not add shadows, borders or new elements.",
           [image],
-          { transparent: true },
+          { transparent: true, quality: payload["quality"] },
         );
         requireTransparentPng(dataUrl);
         return { dataUrl };

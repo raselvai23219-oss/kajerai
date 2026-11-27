@@ -3,13 +3,31 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@lovable.dev/ai-gateway", async (original) => {
   const module = await original<typeof import("@lovable.dev/ai-gateway")>();
-  return { ...module, generateChatCompletion: vi.fn() };
+  return { ...module, generateChatCompletion: vi.fn(), editImage: vi.fn() };
 });
-vi.mock("./engine-setting.server", () => ({ getImageEngine: async () => "gemini" }));
-import { generateChatCompletion } from "@lovable.dev/ai-gateway";
+vi.mock("./engine-setting.server", () => ({ getImageEngine: vi.fn(async () => "gemini") }));
+import { editImage, generateChatCompletion } from "@lovable.dev/ai-gateway";
+import { getImageEngine } from "./engine-setting.server";
 import { readPayload, requireImage, runImageModel } from "./gateway.server";
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(getImageEngine).mockResolvedValue("gemini");
+});
+
+it.each([undefined, "low", "medium", "high"])("sends %s quality through one OpenAI edit call", async (quality) => {
+  vi.mocked(getImageEngine).mockResolvedValue("gpt");
+  const bytes = encode({ width: 32, height: 32, channels: 4, data: new Uint8Array(4096).fill(255) });
+  const base64 = btoa(String.fromCharCode(...bytes));
+  const url = `data:image/png;base64,${base64}`;
+  vi.mocked(editImage).mockResolvedValue({ created: 0, data: [{ b64_json: base64 }] });
+  expect(await runImageModel("Keep original background", [url], { quality })).toBe(url);
+  expect(editImage).toHaveBeenCalledTimes(1);
+  expect(editImage).toHaveBeenCalledWith(expect.objectContaining({
+    model: "openai/gpt-image-2.5-sunburst", quality: quality ?? "medium", size: "auto",
+  }));
+  expect(generateChatCompletion).not.toHaveBeenCalled();
+});
 
 it("sends the entire prompt to the actual image engine call", async () => {
   const bytes = encode({ width: 32, height: 32, channels: 4, data: new Uint8Array(4096).fill(255) });

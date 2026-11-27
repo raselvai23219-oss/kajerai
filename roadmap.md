@@ -1,5 +1,7 @@
 # Kajer AI editing compatibility
 
+- [x] Forward requested image quality on all four endpoints to OpenAI, default medium; preserve blank/original backgrounds. All 39 regression tests pass; no additional paid image generation performed.
+
 - [x] Forward full prompts and preserve legacy sizes/clothing aliases; regression tests pass.
 - [x] Support original clothing/background and separate left/right instructions.
 - [x] Validate image/error responses; background removal is one AI call that returns a transparent PNG directly (no separate mask request).
@@ -14,4 +16,4 @@
 - [x] Check 400/401/403 responses, published preflights, mobile page width, latest successful build and revoke temporary key.
 - [ ] Publish updated processing to the live URL (requires owner publishing action; preview changes verified).
 - [ ] Verify remove-bg on the GPT engine (single transparent-PNG call) — costs credits, waiting on the owner's decision.
-- [x] Run the owner-approved single-image cost comparison at 1024x1024 and medium quality: one successful edit, 0.094912 credits versus 0.278992 previously (65.98% lower), 14.176 seconds; visually inspected white background, suit and bright face, but pose changed. Production defaults remain unchanged.
+- [x] Run the owner-approved single-image cost comparison at 1024x1024 and medium quality: one successful edit, 0.094912 credits versus 0.278992 previously (65.98% lower), 14.176 seconds; visually inspected white background, suit and bright face, but pose changed. Production now defaults to medium quality; output size remains auto, so this measurement does not guarantee a per-photo cost.

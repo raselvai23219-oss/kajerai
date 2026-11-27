@@ -6,6 +6,7 @@
 
 import { editImage, generateChatCompletion, GatewayError as EngineError } from "@lovable.dev/ai-gateway";
 import { getImageEngine } from "./engine-setting.server";
+import { resolveQuality } from "./photo-contract";
 import { z } from "zod";
 import { GatewayError, imageBytes, readDimensions, requireGeneratedImage } from "./image-response";
 export { GatewayError, readDimensions } from "./image-response";
@@ -171,13 +172,15 @@ export async function readPayload(request: Request): Promise<Record<string, unkn
   return parsed.data;
 }
 
-async function runGptImage(prompt: string, images: string[], opts: { transparent?: boolean } = {}): Promise<string> {
+type ImageOptions = { transparent?: boolean; quality?: unknown };
+
+async function runGptImage(prompt: string, images: string[], opts: ImageOptions = {}): Promise<string> {
   const blobs = images.map((url) => {
     const { bytes, mime } = imageBytes(url);
     return new Blob([new Uint8Array(bytes)], { type: mime });
   });
   const res = await editImage({
-    model: "openai/gpt-image-2.5-sunburst", prompt, image: blobs, size: "auto", quality: "high",
+    model: "openai/gpt-image-2.5-sunburst", prompt, image: blobs, size: "auto", quality: resolveQuality(opts.quality),
     ...(opts.transparent ? { background: "transparent" as const, output_format: "png" as const } : {}),
   });
   const first = res.data?.[0];
@@ -192,7 +195,7 @@ async function runGptImage(prompt: string, images: string[], opts: { transparent
   throw new GatewayError(502, "GPT image engine returned no image", "no_image");
 }
 
-export async function runImageModel(prompt: string, images: string[], opts: { transparent?: boolean } = {}): Promise<string> {
+export async function runImageModel(prompt: string, images: string[], opts: ImageOptions = {}): Promise<string> {
   try {
     if (opts.transparent || (await getImageEngine()) === "gpt") return await runGptImage(prompt, images, opts);
     const json = await generateChatCompletion({

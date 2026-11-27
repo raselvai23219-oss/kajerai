@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPassportPrompt } from "./photo-contract";
+import { buildPassportPrompt, resolveBackground, resolveQuality } from "./photo-contract";
 
 describe("passport request compatibility", () => {
   it("keeps the complete customer prompt including green checks, red tie and extra instructions", () => {
@@ -16,7 +16,7 @@ describe("passport request compatibility", () => {
   });
   it("keeps original background instead of forcing white for unchanged", () => {
     const p = buildPassportPrompt({ background_color: "unchanged" });
-    expect(p).toContain("Preserve original background");
+    expect(resolveBackground({ background_color: "unchanged" })).toEqual({ preserve: true, color: null });
     expect(p).not.toContain("solid #ffffff");
   });
   it("preserves both separate left and right requests", () => {
@@ -47,6 +47,31 @@ describe("passport request compatibility", () => {
     const p = buildPassportPrompt({ prompt: "Edit jacket", custom_instructions: "Keep the name badge unchanged." });
     expect(p).toContain("Edit jacket");
     expect(p).toContain("Keep the name badge unchanged.");
+  });
+});
+
+describe("requested image settings", () => {
+  it("defaults omitted quality to medium", () => {
+    expect(resolveQuality(undefined)).toBe("medium");
+  });
+  it.each(["low", "medium", "high"] as const)("retains requested %s quality", (quality) => {
+    expect(resolveQuality(quality)).toBe(quality);
+  });
+  it("normalizes quality and safely defaults unsupported values", () => {
+    expect(resolveQuality(" HIGH ")).toBe("high");
+    expect(resolveQuality("ultra")).toBe("medium");
+  });
+  it.each([{}, { background_color: "" }, { background_color: "   " }])("preserves omitted or blank background %j", (payload) => {
+    expect(resolveBackground(payload)).toEqual({ preserve: true, color: null });
+  });
+  it.each(["original", "অপরিবর্তিত"])("honours background %s even alongside a colour", (background) => {
+    expect(resolveBackground({ background, background_color: "#ffffff" })).toEqual({ preserve: true, color: null });
+  });
+  it("changes background only when a colour is supplied", () => {
+    expect(resolveBackground({ background_color: "#00ff00" })).toEqual({ preserve: false, color: "#00ff00" });
+  });
+  it("retains legacy background colour aliases", () => {
+    expect(resolveBackground({ bg_color: "#00ff00" })).toEqual({ preserve: false, color: "#00ff00" });
   });
 });
 import { buildPassportPrompt as bpp, FACE_LIGHTING_RULE as FLR } from "./photo-contract";
