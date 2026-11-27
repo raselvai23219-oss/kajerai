@@ -14,4 +14,4 @@
 - [x] Check 400/401/403 responses, published preflights, mobile page width, latest successful build and revoke temporary key.
 - [ ] Publish updated processing to the live URL (requires owner publishing action; preview changes verified).
 - [ ] Verify remove-bg on the GPT engine (single transparent-PNG call) — costs credits, waiting on the owner's decision.
-- [ ] Decide whether to lower output size/quality to cut cost per photo — costs credits to measure.
+- [x] Run the owner-approved single-image cost comparison at 1024x1024 and medium quality: one successful edit, 0.094912 credits versus 0.278992 previously (65.98% lower), 14.176 seconds; visually inspected white background, suit and bright face, but pose changed. Production defaults remain unchanged.
