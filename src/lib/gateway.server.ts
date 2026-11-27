@@ -177,9 +177,9 @@ async function runGptImage(prompt: string, images: string[], opts: { transparent
     return new Blob([new Uint8Array(bytes)], { type: mime });
   });
   const res = await editImage({
-    model: "openai/gpt-image-2.5-sunburst", prompt, image: blobs, size: "auto", quality: "high", input_fidelity: "high",
+    model: "openai/gpt-image-2.5-sunburst", prompt, image: blobs, size: "auto", quality: "high",
     ...(opts.transparent ? { background: "transparent" as const, output_format: "png" as const } : {}),
-  } as never);
+  });
   const first = res.data?.[0];
   if (first?.b64_json) return requireGeneratedImage({ images: [{ image_url: { url: `data:image/png;base64,${first.b64_json}` } }] });
   if (first?.url) {

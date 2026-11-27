@@ -14,3 +14,4 @@
 - Validate generated image data before storage and require real PNG transparency for background removal, so an upstream HTTP 200 is not mistaken for a completed edit.
 
 - Image edits run as one AI call (default engine GPT Image 2.5 Sunburst; admin may switch to Gemini); background removal requests a transparent PNG directly, never a separate mask call, to keep credit cost per photo low.
+- Send only parameters the selected image model accepts, and keep the edit request type-checked rather than cast to any type, so an unsupported parameter fails the typecheck instead of the live call.
