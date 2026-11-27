@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -48,6 +49,8 @@ export function ApiPlayground() {
   const [background, setBackground] = useState("#ffffff");
   const [clothing, setClothing] = useState("none");
   const [quality, setQuality] = useState("high");
+  const [prompt, setPrompt] = useState("");
+  const [keepBackground, setKeepBackground] = useState(false);
   const [image, setImage] = useState<string | null>(null);
   const [image2, setImage2] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -75,8 +78,9 @@ export function ApiPlayground() {
 
     if (endpoint === "passport-photo") {
       body["size"] = size;
-      body["background_color"] = background;
-      if (clothing !== "none") body["clothing_option"] = clothing;
+      body["background_color"] = keepBackground ? "keep original" : background;
+      body["clothing_option"] = clothing;
+      if (prompt.trim()) body["prompt"] = prompt;
       if (size === "custom") {
         body["width_mm"] = Number(widthMm);
         body["height_mm"] = Number(heightMm);
@@ -90,7 +94,7 @@ export function ApiPlayground() {
         body: JSON.stringify(body),
       });
       const json = await res.json();
-      if (json.image_base64) setResultImage(json.image_base64);
+      if (res.ok && json.status === "success") setResultImage(json.image_base64 || json.image_url || null);
       const preview = { ...json };
       if (preview.image_base64) preview.image_base64 = `${String(preview.image_base64).slice(0, 48)}...`;
       setResponse(JSON.stringify(preview, null, 2));
@@ -162,6 +166,10 @@ export function ApiPlayground() {
 
         {endpoint === "passport-photo" && (
           <>
+            <div className="space-y-2">
+              <Label htmlFor="prompt">Custom instructions</Label>
+              <Textarea id="prompt" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={4} />
+            </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label>Size</Label>
@@ -213,7 +221,13 @@ export function ApiPlayground() {
           {endpoint !== "remove-bg" && endpoint !== "enhance-face" && (
             <div className="space-y-2">
               <Label htmlFor="bg">Background</Label>
-              <Input id="bg" type="color" value={background} onChange={(e) => setBackground(e.target.value)} />
+              <Input id="bg" type="color" disabled={keepBackground} value={background} onChange={(e) => setBackground(e.target.value)} />
+              {endpoint === "passport-photo" && (
+                <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <input type="checkbox" checked={keepBackground} onChange={(e) => setKeepBackground(e.target.checked)} />
+                  Keep original background
+                </label>
+              )}
             </div>
           )}
           {!needsTwo && (

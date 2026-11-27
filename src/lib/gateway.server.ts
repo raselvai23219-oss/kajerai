@@ -4,8 +4,11 @@
  * storage upload and request logging.
  */
 
-const AI_URL = "https://ai.gateway.lovable.dev/v1/chat/completions";
-const IMAGE_MODEL = "google/gemini-3.1-flash-image";
+import { generateChatCompletion, GatewayError as EngineError } from "@lovable.dev/ai-gateway";
+import { z } from "zod";
+import { GatewayError, imageBytes, readDimensions, requireGeneratedImage } from "./image-response";
+export { GatewayError, readDimensions } from "./image-response";
+export { SIZES, CLOTHING, QUALITY } from "./photo-contract";
 
 export type KeyRecord = {
   id: string;
@@ -136,112 +139,69 @@ export async function fileToDataUrl(file: File): Promise<string> {
 
 /** Reads a request body as JSON or multipart form data. */
 export async function readPayload(request: Request): Promise<Record<string, unknown>> {
+  if (Number(request.headers.get("content-length")) > 30_000_000) {
+    throw new GatewayError(413, "Image request exceeds 30 MB", "payload_too_large");
+  }
   const type = request.headers.get("content-type") ?? "";
-  if (type.includes("multipart/form-data")) {
+  let payload: unknown;
+  try {
+   if (type.includes("multipart/form-data")) {
     const form = await request.formData();
     const out: Record<string, unknown> = {};
     for (const [k, v] of form.entries()) {
       out[k] = v instanceof File ? await fileToDataUrl(v) : v;
     }
-    return out;
+    payload = out;
+   } else {
+    payload = await request.json();
+   }
+  } catch {
+    throw new GatewayError(400, "Request body must be valid JSON or multipart form data", "invalid_body");
   }
-  return (await request.json()) as Record<string, unknown>;
+  const instruction = z.string().max(32_000);
+  const parsed = z.object({
+    prompt: instruction.optional(), custom_instructions: instruction.optional(), instructions: instruction.optional(),
+    left_person_instructions: instruction.optional(), right_person_instructions: instruction.optional(),
+  }).passthrough().safeParse(payload);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new GatewayError(400, `Invalid request: ${issue?.path.join(".") || "body"}: ${issue?.message || "expected an object"}`, "invalid_body");
+  }
+  return parsed.data;
 }
 
 export async function runImageModel(prompt: string, images: string[]): Promise<string> {
   try {
-    return await runImageModelOnce(prompt, images);
+    const json = await generateChatCompletion({
+      model: "google/gemini-3.1-flash-image",
+      modalities: ["image", "text"],
+      messages: [{ role: "user", content: [
+        { type: "text", text: prompt },
+        ...images.map((url) => ({ type: "image_url" as const, image_url: { url } })),
+      ] }],
+    });
+    return requireGeneratedImage(json.choices[0]?.message);
   } catch (e) {
-    // Model occasionally replies with text only; retry once.
-    if (e instanceof GatewayError && e.message === "Image engine returned no image") {
-      return runImageModelOnce(prompt, images);
+    if (e instanceof EngineError) {
+      console.error("Image engine failed", e.code, e.httpStatus, e.ids);
+      const errors: Record<string, [number, string]> = {
+        payment_required: [402, "Image processing credits exhausted in the project's workspace"],
+        rate_limited: [429, "Image engine is rate limited; retry later"],
+        permission_denied: [403, "Image engine access is blocked by workspace permissions"],
+        request_rejected: [400, "Image engine rejected the image or editing instructions"],
+        configuration_error: [500, "Image engine is not configured"],
+        authentication_error: [502, "Image engine authentication failed"],
+        timeout: [504, "Image engine timed out; completion and billing are not confirmed"],
+      };
+      const [status, message] = errors[e.code] ?? [502, "Image engine request failed; no edited image is available"];
+      throw new GatewayError(status, message, e.code);
     }
     throw e;
   }
 }
 
-async function runImageModelOnce(prompt: string, images: string[]): Promise<string> {
-  const apiKey = process.env["LOVABLE_API_KEY"];
-  if (!apiKey) throw new GatewayError(500, "Image engine is not configured");
-
-  const res = await fetch(AI_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({
-      model: IMAGE_MODEL,
-      modalities: ["image", "text"],
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: prompt },
-            ...images.map((url) => ({ type: "image_url", image_url: { url } })),
-          ],
-        },
-      ],
-    }),
-  });
-
-  if (res.status === 429) throw new GatewayError(429, "Image engine is rate limited, please retry shortly");
-  if (res.status === 402) throw new GatewayError(402, "Image processing credits exhausted");
-  if (!res.ok) {
-    const text = await res.text();
-    console.error("AI gateway error", res.status, text);
-    throw new GatewayError(502, "Image engine request failed");
-  }
-
-  const json = (await res.json()) as {
-    choices?: { message?: { images?: { image_url?: { url?: string } }[] } }[];
-  };
-  const url = json.choices?.[0]?.message?.images?.[0]?.image_url?.url;
-  if (!url) throw new GatewayError(502, "Image engine returned no image");
-  return url;
-}
-
-export class GatewayError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
-
-function base64ToBytes(dataUrl: string): { bytes: Uint8Array; mime: string } {
-  const match = /^data:([^;]+);base64,(.*)$/s.exec(dataUrl);
-  const mime = match?.[1] ?? "image/png";
-  const b64 = match?.[2] ?? dataUrl;
-  const binary = atob(b64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return { bytes, mime };
-}
-
-/** Reads pixel dimensions straight from PNG / JPEG headers. */
-export function readDimensions(bytes: Uint8Array): { width: number; height: number } {
-  if (bytes[0] === 0x89 && bytes[1] === 0x50) {
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    return { width: view.getUint32(16), height: view.getUint32(20) };
-  }
-  if (bytes[0] === 0xff && bytes[1] === 0xd8) {
-    let i = 2;
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    while (i < bytes.length) {
-      if (bytes[i] !== 0xff) {
-        i++;
-        continue;
-      }
-      const marker = bytes[i + 1]!;
-      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
-        return { height: view.getUint16(i + 5), width: view.getUint16(i + 7) };
-      }
-      i += 2 + view.getUint16(i + 2);
-    }
-  }
-  return { width: 0, height: 0 };
-}
-
 export async function storeImage(dataUrl: string, endpoint: string) {
-  const { bytes, mime } = base64ToBytes(dataUrl);
+  const { bytes, mime } = imageBytes(dataUrl);
   const ext = mime.includes("jpeg") ? "jpg" : "png";
   const path = `${endpoint}/${crypto.randomUUID()}.${ext}`;
   const db = await admin();
@@ -250,29 +210,6 @@ export async function storeImage(dataUrl: string, endpoint: string) {
   const { data } = await db.storage.from("photos").createSignedUrl(path, 60 * 60 * 24 * 7);
   return { url: data?.signedUrl ?? "", dimensions: readDimensions(bytes) };
 }
-
-export const SIZES: Record<string, { w: number; h: number; label: string }> = {
-  passport: { w: 45, h: 55, label: "45x55mm passport photo" },
-  stamp: { w: 25, h: 32, label: "25x32mm stamp size photo" },
-  visa: { w: 51, h: 51, label: "51x51mm (2x2 inch) visa photo" },
-  dual: { w: 90, h: 55, label: "90x55mm dual/couple photo sheet" },
-};
-
-export const CLOTHING: Record<string, string> = {
-  "men-suit": "a formal men's black suit with white shirt and tie",
-  "men-jacket": "a smart men's jacket over a collared shirt",
-  "men-tshirt": "a clean plain men's t-shirt",
-  "men-panjabi": "a traditional men's panjabi",
-  "women-sari": "an elegant women's sari",
-  "women-hijab": "a neat women's hijab with modest formal attire",
-  "women-kameez": "a women's salwar kameez",
-};
-
-export const QUALITY: Record<string, string> = {
-  low: "standard clarity",
-  medium: "high clarity with clean detail",
-  high: "maximum print clarity, razor-sharp facial detail, 300 DPI print quality",
-};
 
 /** Wraps a handler with auth, CORS, timing and logging. */
 export function createEndpoint(
@@ -293,7 +230,7 @@ export function createEndpoint(
         origin: auth.origin,
         error: auth.message,
       });
-      return jsonResponse({ status: "error", message: auth.message }, auth.status, headers);
+      return jsonResponse({ status: "error", message: auth.message, error: auth.message }, auth.status, headers);
     }
 
     const headers = corsHeaders(auth.origin, auth.key.allowed_domains);
@@ -333,7 +270,7 @@ export function createEndpoint(
         origin: auth.origin,
         error: message,
       });
-      return jsonResponse({ status: "error", message }, status, headers);
+      return jsonResponse({ status: "error", message, error: message, code: error instanceof GatewayError ? error.code : "internal_error" }, status, headers);
     }
   };
 }
@@ -343,5 +280,17 @@ export function requireImage(payload: Record<string, unknown>, field = "image"):
   if (typeof value !== "string" || value.length < 20) {
     throw new GatewayError(400, `Field "${field}" is required (base64 or multipart file)`);
   }
-  return toDataUrl(value);
+  const url = toDataUrl(value);
+  if (url.startsWith("data:")) {
+    try {
+      const { bytes } = imageBytes(url);
+      const { width, height } = readDimensions(bytes);
+      if (width < 32 || height < 32 || width * height > 20_000_000) {
+        throw new Error("Image must be at least 32x32 pixels and at most 20 megapixels");
+      }
+    } catch (e) {
+      throw new GatewayError(400, `Invalid ${field}: ${e instanceof Error ? e.message : "unreadable image"}`, "invalid_image");
+    }
+  }
+  return url;
 }

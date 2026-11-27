@@ -25,7 +25,7 @@ export function usePhotoEditor() {
         body: JSON.stringify(body),
       });
       const json = await res.json();
-      if (json.status !== "success") throw new Error(json.message);
+      if (!res.ok || json.status !== "success") throw new Error(json.error || json.message);
       setResult(json);
       return json;
     } catch (e: any) {
@@ -59,11 +59,15 @@ export function usePhotoEditor() {
 // const { passportPhoto, toBase64, loading, result } = usePhotoEditor();
 // const image = await toBase64(file);
 // await passportPhoto({ image, size: "passport", background_color: "#ffffff",
-//   clothing_option: "men-suit", quality: "high" });`;
+//   clothing_option: "men-suit", quality: "high" });
+// Same image containing two people, unchanged framing:
+// await passportPhoto({ image, size: "custom", quality: "high",
+//   background_color: "keep original", clothing_option: "none",
+//   prompt: "LEFT PERSON: green checked suit and red tie. RIGHT PERSON: navy jacket and blue tie. Keep both identities and the original background unchanged." });`;
 
 const node = `// app/api/passport/route.ts  (Next.js route handler / Node 18+)
 export async function POST(req: Request) {
-  const { image } = await req.json();
+  const { image, prompt } = await req.json();
 
   const res = await fetch(
     "https://your-gateway.lovable.app/api/public/v1/passport-photo",
@@ -75,9 +79,10 @@ export async function POST(req: Request) {
       },
       body: JSON.stringify({
         image,                       // data URL or raw base64
-        size: "passport",            // passport | stamp | visa | dual | custom
-        background_color: "#ffffff",
-        clothing_option: "men-suit",
+        size: "custom",              // with prompt + no dimensions: keep input frame
+        prompt,                      // full instructions, forwarded verbatim
+        background_color: "keep original",
+        clothing_option: "none",
         quality: "high",
       }),
     },
@@ -89,12 +94,14 @@ export async function POST(req: Request) {
 
 const curl = `curl -X POST https://your-gateway.lovable.app/api/public/v1/passport-photo \\
   -H "x-api-key: pk_your_key_here" \\
+  -H "Origin: https://kajerdokan.com" \\
   -H "Content-Type: application/json" \\
   -d '{
     "image": "data:image/jpeg;base64,/9j/4AAQSkZ...",
-    "size": "passport",
-    "background_color": "#ffffff",
-    "clothing_option": "women-hijab",
+    "size": "custom",
+    "prompt": "Green checked suit, white shirt and red tie. Preserve identity and the original background.",
+    "background_color": "keep original",
+    "clothing_option": "men-suit",
     "quality": "high"
   }'
 

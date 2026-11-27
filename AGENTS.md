@@ -8,3 +8,8 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Keep photo presets and passport prompt construction in the browser-safe photo contract module, so legacy aliases and new instructions share testable logic without importing server code into the portal.
+- Use the AI Gateway SDK inside server processing functions, preserving the existing model; never automatically replay text-only refusals because another call may incur charges without producing an image.
+- Validate generated image data before storage and require real PNG transparency for background removal, so an upstream HTTP 200 is not mistaken for a completed edit.
+- Background removal asks the existing engine for a grayscale matte and applies it to original RGB pixels, because generated transparent-image requests can return opaque outputs or alter the subject.

@@ -1,0 +1,79 @@
+/** Browser-safe presets and prompt construction shared with contract tests. */
+export const SIZES: Record<string, { w: number; h: number; label: string }> = {
+  passport: { w: 45, h: 55, label: "45x55mm passport photo" },
+  stamp: { w: 25, h: 32, label: "25x32mm stamp size photo" },
+  visa: { w: 51, h: 51, label: "51x51mm (2x2 inch) visa photo" },
+  dual: { w: 90, h: 55, label: "90x55mm dual/couple photo sheet" },
+};
+export const CLOTHING: Record<string, string> = {
+  "men-suit": "a formal men's black suit with white shirt and tie",
+  "men-jacket": "a smart men's jacket over a collared shirt",
+  "men-tshirt": "a clean plain men's t-shirt",
+  "men-panjabi": "a traditional men's panjabi",
+  "women-sari": "an elegant women's sari",
+  "women-hijab": "a neat women's hijab with modest formal attire",
+  "women-kameez": "a women's salwar kameez",
+};
+export const QUALITY: Record<string, string> = {
+  low: "standard clarity",
+  medium: "high clarity with clean detail",
+  high: "maximum print clarity, sharp natural detail",
+};
+
+function text(payload: Record<string, unknown>, ...keys: string[]): string {
+  for (const key of keys) {
+    const v = payload[key];
+    if (typeof v === "string" && v.trim()) return v;
+  }
+  return "";
+}
+const keep = /^(none|original|keep|keep original|unchanged|preserve|keep-original)$/i;
+
+export function buildPassportPrompt(payload: Record<string, unknown>): string {
+  const prompt = text(payload, "prompt");
+  const custom = text(payload, "custom_instructions", "instructions");
+  const left = text(payload, "left_person_instructions");
+  const right = text(payload, "right_person_instructions");
+  const hasInstructions = Boolean(prompt || custom || left || right);
+  const rawSize = (text(payload, "size", "photo_size", "sizeType") || "passport").trim().toLowerCase();
+  const num = (...keys: string[]) => {
+    for (const key of keys) {
+      const v = parseFloat(String(payload[key] ?? ""));
+      if (Number.isFinite(v) && v > 0) return v;
+    }
+    return 0;
+  };
+  let w = num("width_mm", "widthMm", "custom_width", "width", "w");
+  let h = num("height_mm", "heightMm", "custom_height", "height", "h");
+  const dims = /^(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)/.exec(rawSize);
+  if (dims && (!w || !h)) { w = Number(dims[1]); h = Number(dims[2]); }
+  const size = SIZES[rawSize]?.label ?? (w && h ? `${w}x${h}mm custom photo` : "45x55mm passport photo");
+  const framing = rawSize === "custom" && !w && !h && hasInstructions
+    ? "Preserve the input composition, aspect ratio and ALL people; do not crop anyone out."
+    : `Target ${size}. For one person centre the head and shoulders. For multiple people retain ALL people, their left/right order and safe margins; never turn a group into a single-person portrait.`;
+  const rawClothing = text(payload, "clothing_option", "clothing", "clothingOption", "dress", "outfit", "attire", "clothes").trim();
+  const normalized = rawClothing.toLowerCase().replace(/[\s_]+/g, "-");
+  const alias = Object.keys(CLOTHING).find((k) => k.endsWith(`-${normalized}`));
+  // Only exact presets/aliases expand; descriptions must never lose colour/pattern details.
+  const outfit = CLOTHING[normalized] ?? (alias ? CLOTHING[alias] : undefined) ?? rawClothing;
+  const clothing = !rawClothing || keep.test(rawClothing)
+    ? "Preserve original clothing unless the custom instructions explicitly request an outfit edit."
+    : `Clothing request: ${outfit}. Preserve every specified colour, check pattern, fabric and tie colour. Preset colours are defaults only; custom instructions override them.`;
+  const rawBg = text(payload, "background_color", "bg_color", "background", "backgroundColor", "bg").trim();
+  const background = keep.test(rawBg)
+    ? "Preserve original background unless custom instructions explicitly request a change."
+    : `Background default: solid ${rawBg || "#ffffff"} with clean hair edges. If custom instructions say keep/preserve the original background, do NOT replace it.`;
+  const quality = QUALITY[text(payload, "quality").trim().toLowerCase()] ?? QUALITY["high"];
+  return [
+    "Edit the supplied photo. Return an edited image, not instructions for editing.",
+    "IDENTITY RULE: Preserve every person's identity, face shape, age, skin tone, expression, hair and facial features. Do not swap faces, add/remove people or invent a new person. These rules always apply.",
+    "PRIORITY: Follow the complete custom instructions below over generic document-photo defaults. Change only what is requested. Explicit keep/unchanged instructions override default clothing, background, framing and retouch. LEFT PERSON and RIGHT PERSON mean the viewer's left/right in the source image; apply each instruction ONLY to that person, never both. Do not mirror or reorder them.",
+    framing, background, clothing,
+    hasInstructions ? "No unsolicited beauty retouch or facial reshaping." : "Correct exposure and white balance, gently remove blemishes; do not reshape facial features.",
+    `Output quality: ${quality}.`,
+    prompt ? `COMPLETE CLIENT PROMPT (verbatim):\n${prompt}` : "",
+    custom ? `ADDITIONAL CLIENT INSTRUCTIONS (verbatim):\n${custom}` : "",
+    left ? `LEFT PERSON INSTRUCTIONS (verbatim):\n${left}` : "",
+    right ? `RIGHT PERSON INSTRUCTIONS (verbatim):\n${right}` : "",
+  ].filter(Boolean).join("\n\n");
+}

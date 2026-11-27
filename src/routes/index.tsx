@@ -33,9 +33,12 @@ const ENDPOINTS = [
     params: [
       ["image", "string", "Base64 / data URL, or multipart file"],
       ["size", "string", "passport | stamp | visa | dual | custom"],
-      ["width_mm, height_mm", "number", "Required when size = custom"],
-      ["background_color", "string", "Hex colour, e.g. #ffffff"],
-      ["clothing_option", "string", "men-suit, men-jacket, men-tshirt, men-panjabi, women-sari, women-hijab, women-kameez"],
+      ["width_mm, height_mm", "number", "Custom dimensions. With custom + prompt and no dimensions, preserve the input frame. Without instructions, missing dimensions retain the legacy passport fallback."],
+      ["prompt", "string", "Complete edit instructions (max 32,000 characters), forwarded verbatim. Overrides defaults except identity protection. LEFT PERSON / RIGHT PERSON refer to the viewer's left/right."],
+      ["custom_instructions", "string", "Optional additional instructions (max 32,000 characters); instructions is also accepted."],
+      ["left_person_instructions, right_person_instructions", "string", "Optional separate instructions for two people in the same image. No second image needed for passport-photo."],
+      ["background_color", "string", "Hex colour, e.g. #ffffff; none / keep original / unchanged preserve the existing background."],
+      ["clothing_option", "string", "men-suit, men-jacket, men-tshirt, men-panjabi, women-sari, women-hijab, women-kameez; free-text colours/patterns/ties; none / keep original preserve clothing unless prompt requests a change."],
       ["quality", "string", "low | medium | high"],
     ],
   },
@@ -181,7 +184,7 @@ Content-Type: application/json`}</code>
                     <tbody>
                       {e.params.map((p) => (
                         <tr key={p[0]} className="border-t border-border align-top">
-                          <td className="py-2 pr-4 font-mono text-primary">{p[0]}</td>
+                          <td className="break-all py-2 pr-4 font-mono text-primary">{p[0]}</td>
                           <td className="py-2 pr-4 font-mono text-muted-foreground">{p[1]}</td>
                           <td className="py-2 text-muted-foreground">{p[2]}</td>
                         </tr>
@@ -205,8 +208,16 @@ Content-Type: application/json`}</code>
 }`}</code>
           </pre>
           <p className="mt-3 text-sm text-muted-foreground">
-            Errors return <code className="font-mono text-primary">{`{ "status": "error", "message": "..." }`}</code> with
-            401 (missing/invalid key), 403 (revoked key or blocked domain), 429 (limit reached) or 400 (bad input).
+            Errors retain message and add error; processing errors also include code. HTTP statuses: 400 (bad input),
+            401 (invalid key), 402 (workspace credits), 403 (blocked access), 413 (oversized request), 422 (engine declined/no image with explanation),
+            429 (limit), 502 (engine/invalid output or missing transparency), 504 (timeout). No image means no success.
+          </p>
+          <p className="mt-3 text-sm text-muted-foreground">
+            Legacy aliases remain accepted: photo, photo_size, sizeType, size strings such as 35x45,
+            width/height, w/h, clothing, dress, outfit and bg_color. Image data must be PNG or JPEG,
+            at least 32×32 pixels and at most 20 megapixels. Quality is an editing instruction, not a guaranteed pixel size.
+            The legacy dpi field is retained for compatibility; exact millimetre sizing and embedded DPI are not enforced.
+            Signed image links expire after seven days. AI edits may require visual review; identity and instruction fidelity cannot be guaranteed for every input.
           </p>
         </Section>
 
